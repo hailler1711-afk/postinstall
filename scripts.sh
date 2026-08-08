@@ -1,7 +1,7 @@
 #!/bin/bash
 
 if lspci | grep -i nvidia > /dev/null; then
-    echo "NVIDIA GPU найдена, устанавливаю драйверы и окружение"
+    echo "NVIDIA GPU found, installing drivers and environment"
 
     wget https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/cuda-keyring_1.1-1_all.deb
 
@@ -41,23 +41,26 @@ EOL
 
     docker build -t gpu-burn .
 
-    echo "Включаю режим performance"
+    echo "Enabling performance mode"
     apt install linux-tools-common linux-tools-$(uname -r) -y
     cpupower frequency-set -g performance
 
-    echo "Пауза 1 минута перед запуском тестов"
+    echo "Waiting 1 minute before starting tests"
     sleep 60
 
-    echo "Запускаю тесты CPU и GPU параллельно"
+    echo "Running CPU and GPU tests in parallel"
     stress-ng --cpu $(( $(nproc) * 2 )) --io 8 --vm 1 --vm-bytes 90% --timeout 3h --metrics-brief &
     ( docker run --rm --gpus all gpu-burn 3600; docker run --rm --gpus all gpu-burn -d 3600; docker run --rm --gpus all gpu-burn -tc 3600 ) &
     wait
 else
-    echo "NVIDIA GPU не найдена, запускаю нагрузочный тест CPU"
+    echo "NVIDIA GPU not found, running CPU stress test"
 
     apt install -y prometheus lm-sensors ipmitool stress-ng
     apt install -y linux-tools-common linux-tools-$(uname -r)
     cpupower frequency-set -g performance
+
+    echo "Waiting 1 minute before starting the test"
+    sleep 60
 
     stress-ng --cpu $(( $(nproc) * 2 )) --io 8 --vm 1 --vm-bytes 90% --timeout 1h --metrics-brief
 
